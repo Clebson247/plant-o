@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Executive Dashboard v2 - Agente Clebson</title>
+    <script src="https://cdn.jsdelivr.net"></script>
+    <style>
+        :root { 
+            --bg: #f4f6f9; --navy: #1a2a6c; --gold: #b8926a; --white: #ffffff; 
+            --text-main: #2c3e50; --success: #27ae60; --danger: #e74c3c;
+        }
+        
+        body { font-family: 'Inter', 'Segoe UI', sans-serif; background: var(--bg); color: var(--text-main); margin: 0; padding: 0; }
+        
+        /* Login */
+        #login-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: var(--navy); display: flex; align-items: center; justify-content: center; z-index: 3000; }
+        .login-box { background: var(--white); padding: 40px; border-radius: 20px; text-align: center; width: 320px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); border-top: 5px solid var(--gold); }
+        .login-box input { width: 100%; padding: 15px; margin: 20px 0; border: 1px solid #ddd; border-radius: 10px; text-align: center; font-size: 20px; letter-spacing: 4px; }
+
+        #main-content { display: none; padding: 30px; max-width: 1200px; margin: auto; }
+
+        /* Header */
+        .header { background: var(--white); padding: 30px; border-radius: 20px; text-align: center; margin-bottom: 25px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+        .config-bar { display: flex; justify-content: center; gap: 20px; margin-top: 15px; flex-wrap: wrap; }
+        .config-input { border: none; border-bottom: 2px solid #eee; padding: 5px; font-weight: bold; color: var(--navy); outline: none; width: 130px; text-align: center; }
+        .config-input:focus { border-color: var(--gold); }
+
+        /* KPI Cards */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: var(--white); padding: 20px; border-radius: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.04); border-left: 5px solid var(--navy); position: relative; }
+        .stat-card h3 { margin: 0; color: #7f8c8d; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-card .value { font-size: 24px; font-weight: bold; color: var(--navy); margin-top: 8px; display: block; }
+        .progress-bar { height: 6px; background: #eee; border-radius: 10px; margin-top: 10px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--gold); width: 0%; transition: 1s; }
+
+        /* Dashboard Modal */
+        #modal-grafico { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.9); z-index: 2000; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
+        .modal-content { background: var(--white); width: 90%; height: 80%; padding: 30px; border-radius: 25px; position: relative; }
+
+        /* Section Mes */
+        .mes-container { background: var(--white); border-radius: 20px; padding: 30px; margin-bottom: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.03); }
+        h2.mes-titulo { color: var(--navy); font-size: 22px; margin: 0 0 20px 0; border-left: 5px solid var(--gold); padding-left: 15px; }
+
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th { text-align: left; color: #95a5a6; font-size: 11px; text-transform: uppercase; padding: 12px; border-bottom: 1px solid #eee; }
+        td { padding: 12px; border-bottom: 1px solid #f8f9fa; font-size: 14px; }
+        .plantao-row { background: #fcfaff; font-weight: 600; color: var(--navy); }
+
+        /* Signature Area */
+        .signature-box { border-top: 1px dashed #ccc; padding-top: 20px; margin-top: 20px; display: flex; flex-direction: column; align-items: flex-end; }
+        .signature-line { width: 250px; border-bottom: 1px solid var(--navy); height: 40px; margin-bottom: 5px; cursor: crosshair; background: #fafafa; }
+        .signature-label { font-size: 10px; color: var(--navy); font-weight: bold; text-transform: uppercase; }
+
+        /* Buttons */
+        .btn { padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 11px; text-transform: uppercase; transition: 0.2s; }
+        .btn-navy { background: var(--navy); color: white; }
+        .btn-outline { background: transparent; border: 1.5px solid var(--navy); color: var(--navy); }
+        .btn:hover { opacity: 0.8; transform: scale(1.02); }
+
+        @media print { .no-print { display: none !important; } #main-content { display: block !important; padding: 0; } .mes-container { border: 1px solid #eee; page-break-after: always; } }
+    </style>
+</head>
+<body>
+
+    <div id="login-overlay">
+        <div class="login-box">
+            <h2 style="color: var(--navy);">Executive Access</h2>
+            <input type="password" id="pass-input" placeholder="Senha" onkeypress="if(event.key==='Enter') checkLogin()">
+            <button class="btn btn-navy" onclick="checkLogin()" style="width:100%">Autenticar</button>
+        </div>
+    </div>
+
+    <div id="modal-grafico">
+        <div class="modal-content">
+            <span onclick="document.getElementById('modal-grafico').style.display='none'" style="position:absolute; top:20px; right:30px; font-size:40px; cursor:pointer;">&times;</span>
+            <h2 style="color: var(--navy);">Performance vs Metas Operacionais</h2>
+            <div style="height: 90%;"><canvas id="meuGraficoCanvas"></canvas></div>
+        </div>
+    </div>
+
+    <div id="main-content">
+        <div class="header">
+            <h1 contenteditable="true" id="nome-emp" onblur="localStorage.setItem('emp_n', this.innerText)">DIRETORIA OPERACIONAL</h1>
+            <div class="config-bar no-print">
+                <div>
+                    <label style="font-size: 10px; display: block;">R$ VALOR PLANTÃO</label>
+                    <input type="number" id="u-valor" class="config-input" oninput="salvarConfig()">
+                </div>
+                <div>
+                    <label style="font-size: 10px; display: block;">R$ META DE GANHO</label>
+                    <input type="number" id="u-meta" class="config-input" oninput="salvarConfig()">
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>Total de Plantões</h3>
+                <span class="value" id="total-dias">0</span>
+            </div>
+            <div class="stat-card">
+                <h3>Provento Acumulado</h3>
+                <span class="value" style="color: var(--success)" id="total-ganho">R$ 0,00</span>
+            </div>
+            <div class="stat-card">
+                <h3>Progresso da Meta (<span id="meta-perc">0</span>%)</h3>
+                <div class="progress-bar"><div id="perc-bar" class="progress-fill"></div></div>
+                <span class="value" style="font-size: 14px; margin-top: 5px; color: var(--gold);" id="meta-valor">Meta: R$ 0,00</span>
+            </div>
+            <div class="stat-card" style="cursor:pointer; background: var(--navy);" onclick="abrirGrafico()">
+                <h3 style="color: rgba(255,255,255,0.7);">Visualizar Análise</h3>
+                <span class="value" style="color: white; font-size: 16px;">📊 ABRIR DASHBOARD</span>
+            </div>
+        </div>
+
+        <div id="escala-render"></div>
+
+        <div class="no-print" style="text-align: center; padding: 40px 0;">
+            <button class="btn btn-outline" onclick="window.print()">🖨️ Gerar Relatório PDF</button>
+            <button class="btn btn-navy" onclick="exportarCSV()">📤 Exportar para Excel</button>
+            <button class="btn" style="background: #c0392b; color: white; margin-left: 20px;" onclick="sair()">🔒 Encerrar Sessão</button>
+        </div>
+    </div>
+
+    <script>
+        const SENHA_MESTRE = "777";
+        let chartInstance = null;
+        const nomesMeses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+        function checkLogin() {
+            if(document.getElementById('pass-input').value === SENHA_MESTRE) {
+                sessionStorage.setItem('logged', 'true');
+                mostrarApp();
+            } else { alert("Senha incorreta!"); }
+        }
+
+        function mostrarApp() {
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('main-content').style.display = 'block';
+            carregarConfig();
+            gerarEscala();
+        }
+
+        if(sessionStorage.getItem('logged') === 'true') window.onload = mostrarApp;
+
+        function carregarConfig() {
+            document.getElementById('u-valor').value = localStorage.getItem('u_v') || 0;
+            document.getElementById('u-meta').value = localStorage.getItem('u_meta') || 0;
+            document.getElementById('nome-emp').innerText = localStorage.getItem('emp_n') || "DIRETORIA OPERACIONAL";
+        }
+
+        function salvarConfig() {
+            localStorage.setItem('u_v', document.getElementById('u-valor').value);
+            localStorage.setItem('u_meta', document.getElementById('u-meta').value);
+            totalizar();
+        }
+
+        function gerarEscala() {
+            let html = "";
+            let dataCorr = new Date();
+            let fimAno = new Date(dataCorr.getFullYear(), 11, 31);
+            let diaCont = 0;
+            let mesAnt = -1;
+
+            while(dataCorr <= fimAno) {
+                let mIdx = dataCorr.getMonth();
+                if(mIdx !== mesAnt) {
+                    if(mesAnt !== -1) html += `</tbody></table>
+                        <div class="signature-box">
+                            <div class="signature-line"></div>
+                            <div class="signature-label">Autenticação do Diretor - ${nomesMeses[mesAnt]}</div>
+                        </div>
+                    </div>`;
+                    html += `<div class="mes-container">
+                                <h2 class="mes-titulo">${nomesMeses[mIdx]}</h2>
+                                <table><thead><tr><th>Data</th><th>Status Operacional</th><th>Certificação</th></tr></thead><tbody>`;
+                    mesAnt = mIdx;
+                }
+                
+                let dF = dataCorr.toLocaleDateString('pt-BR');
+                let id = "sign_" + dF;
+                let isP = diaCont % 2 === 0;
+                let check = localStorage.getItem(id) ? 'checked' : '';
+
+                html += `<tr class="${isP?'plantao-row':''}">
+                            <td>${dF}</td>
+                            <td>${isP ? '🟢 EM SERVIÇO' : '⚪ DISPONÍVEL'}</td>
+                            <td>${isP ? `<input type="checkbox" ${check} onclick="salvarSign('${id}', this.checked)">` : '-'}</td>
+                         </tr>`;
+                
+                dataCorr.setDate(dataCorr.getDate() + 1);
+                diaCont++;
+            }
+            document.getElementById('escala-render').innerHTML = html + "</div>";
+            totalizar();
+        }
+
+        function salvarSign(id, s) {
+            s ? localStorage.setItem(id, 'true') : localStorage.removeItem(id);
+            totalizar();
+        }
+
+        function totalizar() {
+            let t = 0;
+            const v = parseFloat(localStorage.getItem('u_v')) || 0;
+            const meta = parseFloat(localStorage.getItem('u_meta')) || 0;
+            
+            Object.keys(localStorage).forEach(k => { if(k.startsWith('sign_')) t++; });
+            
+            const totalGanho = t * v;
+            const perc = meta > 0 ? Math.min((totalGanho / meta) * 100, 100).toFixed(1) : 0;
+
+            document.getElementById('total-dias').innerText = t;
+            document.getElementById('total-ganho').innerText = totalGanho.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+            document.getElementById('meta-valor').innerText = "Meta: " + meta.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+            document.getElementById('meta-perc').innerText = perc;
+            document.getElementById('perc-bar').style.width = perc + "%";
+        }
+
+        function abrirGrafico() {
+            document.getElementById('modal-grafico').style.display = 'flex';
+            const v = parseFloat(localStorage.getItem('u_v')) || 0;
+            const meta = parseFloat(localStorage.getItem('u_meta')) || 0;
+            const signs = Object.keys(localStorage).filter(k => k.startsWith('sign_')).sort();
+            
+            let ac = 0;
+            const dados = signs.map(() => ac += v);
+            const metaDados = signs.map(() => meta);
+
+            const ctx = document.getElementById('meuGraficoCanvas').getContext('2d');
+            if(chartInstance) chartInstance.destroy();
+            
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: signs.map((_, i) => "P"+(i+1)),
+                    datasets: [
+                        { label: 'R$ Acumulado', data: dados, borderColor: '#1a2a6c', backgroundColor: 'rgba(26,42,108,0.1)', fill: true, tension: 0.4 },
+                        { label: 'Meta Objetivo', data: metaDados, borderColor: '#b8926a', borderDash: [5, 5], fill: false, pointRadius: 0 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function exportarCSV() {
+            let csv = "\uFEFFData;Status\n";
+            Object.keys(localStorage).filter(k => k.startsWith('sign_')).sort().forEach(k => {
+                csv += k.replace('sign_', '') + ";Plantão Realizado\n";
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "Extrato_Diretoria.csv";
+            link.click();
+        }
+
+        function sair() { sessionStorage.removeItem('logged'); location.reload(); }
+    </script>
+</body>
+</html>
